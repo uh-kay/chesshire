@@ -701,11 +701,7 @@ pub fn view(model: Model) -> Element(Message) {
         ],
       )
       |> element.map(ComponentProducedMessage)
-      |> component.game_layout(
-        model.dragged_piece,
-        model.promotion_square,
-        ComponentProducedMessage,
-      )
+      |> component.game_layout(model.dragged_piece, ComponentProducedMessage)
     }
   }
 }
