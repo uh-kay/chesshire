@@ -247,7 +247,7 @@ fn target_square_view(
       ..case is_promotion {
         True -> [
           event.on("click", {
-            use element <- decode.field("target", decode.dynamic)
+            use element <- decode.field("currentTarget", decode.dynamic)
             let rect = dom.get_rect(element)
 
             decode.success(
@@ -258,9 +258,10 @@ fn target_square_view(
                 top: rect.top,
               )),
             )
-          }),
+          })
+            |> event.stop_propagation,
           event.on("pointerenter", {
-            use element <- decode.field("target", decode.dynamic)
+            use element <- decode.field("currentTarget", decode.dynamic)
             let rect = dom.get_rect(element)
 
             decode.success(
@@ -272,6 +273,7 @@ fn target_square_view(
               )),
             )
           }),
+          event.on("pointerleave", decode.success(UserDraggedOutOfTargetSquare)),
         ]
         False -> [
           event.on_click(UserClickedTargetSquare(move)),
@@ -341,7 +343,6 @@ fn square_view(
         _, _ -> ""
       }),
       attribute.value("pos-" <> int.to_string(position)),
-      event.on_click(UserCancelledPromotion),
       case option.is_none(piece) {
         True -> event.on_click(UserClickedEmptySquare)
         False -> attribute.none()
@@ -729,14 +730,14 @@ fn promotion_choice_view(
 ) {
   let piece_view = fn(piece, moves) {
     let #(piece_type, _) = piece
-    html.div(
+    html.button(
       [
-        attribute.class("w-12 md:w-18 hover:bg-orange-400"),
-        event.on(
-          "pointerdown",
-          decode.success(UserPromotedTo(moves, piece_type, square.to)),
+        attribute.type_("button"),
+        attribute.class(
+          "block w-12 md:w-18 hover:bg-orange-400 active:bg-orange-400 cursor-pointer touch-none",
         ),
-        event.on_click(UserPromotedTo(moves, piece_type, square.to)),
+        event.on_click(UserPromotedTo(moves, piece_type, square.to))
+          |> event.stop_propagation,
       ],
       [
         case piece {
@@ -754,23 +755,37 @@ fn promotion_choice_view(
     )
   }
 
-  html.div(
-    [
-      attribute.class("fixed z-50 bg-blue-500 border-2 border-orange-400"),
-      attribute.class("rounded-lg"),
-      attribute.style("left", int.to_string(square.left - 16) <> "px"),
-      attribute.style("top", int.to_string(square.top + 16) <> "px"),
-    ],
-    list.map(
+  element.fragment([
+    html.div(
       [
-        #(cheg.Queen, color),
-        #(cheg.Rook, color),
-        #(cheg.Knight, color),
-        #(cheg.Bishop, color),
+        attribute.class("fixed inset-0 z-50"),
+        event.on_click(UserCancelledPromotion) |> event.stop_propagation,
       ],
-      fn(piece) { piece_view(piece, moves) },
+      [],
     ),
-  )
+    html.div(
+      [
+        attribute.class(
+          "fixed z-50 bg-blue-500 border-2 border-orange-400 touch-none",
+        ),
+        attribute.class("rounded-lg overflow-hidden"),
+        attribute.style(
+          "left",
+          int.to_string(int.max(8, square.left - 16)) <> "px",
+        ),
+        attribute.style("top", int.to_string(square.top + 16) <> "px"),
+      ],
+      list.map(
+        [
+          #(cheg.Queen, color),
+          #(cheg.Rook, color),
+          #(cheg.Knight, color),
+          #(cheg.Bishop, color),
+        ],
+        fn(piece) { piece_view(piece, moves) },
+      ),
+    ),
+  ])
 }
 
 fn state_view(state: cheg.GameState, is_mobile: Bool) -> Element(Message) {
@@ -930,13 +945,13 @@ pub fn button_group(label_text: String, buttons: List(Element(a))) {
 pub fn game_layout(
   content: Element(msg),
   dragged_piece: Option(DraggedPiece),
-  promotion_square: Option(PromotionSquare),
   to_msg: fn(Message) -> msg,
 ) -> Element(msg) {
   html.div(
     [
-      case dragged_piece {
-        Some(_) ->
+      attribute.class("bg-blue-100 min-h-dvh dark:bg-dark-base dark:text-dark"),
+      ..case dragged_piece {
+        Some(_) -> [
           event.on("pointermove", {
             use pointer_x <- decode.field("clientX", decode.float)
             use pointer_y <- decode.field("clientY", decode.float)
@@ -947,17 +962,12 @@ pub fn game_layout(
                 pointer_y: float.truncate(pointer_y),
               )),
             )
-          })
-        None -> attribute.none()
-      },
-      event.on("pointerup", decode.success(to_msg(UserDroppedPiece))),
-      event.on("pointercancel", decode.success(to_msg(UserCancelledDrag))),
-      attribute.class("bg-blue-100 min-h-dvh dark:bg-dark-base dark:text-dark"),
-      case promotion_square {
-        Some(_) ->
-          event.on("pointerup", decode.success(to_msg(UserDroppedPiece)))
-        None -> event.on("pointerup", decode.success(to_msg(UserDroppedPiece)))
-      },
+          }),
+          event.on("pointerup", decode.success(to_msg(UserDroppedPiece))),
+          event.on("pointercancel", decode.success(to_msg(UserCancelledDrag))),
+        ]
+        None -> []
+      }
     ],
     [
       navbar(),

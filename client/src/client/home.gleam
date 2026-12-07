@@ -84,7 +84,15 @@ pub fn update(model: Model, message: Message) {
     ComponentProducedMessage(component.UserClickedPromotionSquare(
       promotion_square,
     )) -> {
-      let model = Model(..model, promotion_square: Some(promotion_square))
+      let model =
+        Model(
+          ..model,
+          promotion_square: Some(promotion_square),
+          promotion_moves: model.current_piece_moves,
+          show_promotion: True,
+          current_piece_moves: [],
+          dragged_over_square: None,
+        )
 
       #(model, effect.none())
     }
@@ -92,12 +100,15 @@ pub fn update(model: Model, message: Message) {
     ComponentProducedMessage(component.UserDraggedToPromotionSquare(
       promotion_square,
     )) -> {
-      let model =
-        Model(
-          ..model,
-          promotion_square: Some(promotion_square),
-          dragged_over_square: Some(promotion_square.to),
-        )
+      let model = case model.dragged_piece {
+        Some(_) ->
+          Model(
+            ..model,
+            promotion_square: Some(promotion_square),
+            dragged_over_square: Some(promotion_square.to),
+          )
+        None -> model
+      }
 
       #(model, effect.none())
     }
@@ -151,7 +162,17 @@ pub fn update(model: Model, message: Message) {
     }
 
     ComponentProducedMessage(component.UserDraggedOutOfTargetSquare) -> {
-      let model = Model(..model, dragged_over_square: None, current_move: None)
+      let promotion_square = case model.show_promotion {
+        True -> model.promotion_square
+        False -> None
+      }
+      let model =
+        Model(
+          ..model,
+          dragged_over_square: None,
+          current_move: None,
+          promotion_square:,
+        )
 
       #(model, effect.none())
     }
@@ -173,12 +194,18 @@ pub fn update(model: Model, message: Message) {
     }
 
     ComponentProducedMessage(component.UserDroppedPiece) -> {
-      let promotion_moves = model.current_piece_moves
+      let #(show_promotion, promotion_moves) = case
+        model.show_promotion,
+        model.promotion_square
+      {
+        True, _ -> #(True, model.promotion_moves)
+        False, Some(_) -> #(True, model.current_piece_moves)
+        False, None -> #(False, [])
+      }
       let game = case model.current_move {
         Some(move) -> cheg.apply_move(model.game, move)
         None -> model.game
       }
-      let show_promotion = option.is_some(model.promotion_square)
 
       let model =
         Model(
@@ -196,7 +223,11 @@ pub fn update(model: Model, message: Message) {
     }
 
     ComponentProducedMessage(component.UserCancelledDrag) -> {
-      let model = Model(..model, dragged_piece: None)
+      let promotion_square = case model.show_promotion {
+        True -> model.promotion_square
+        False -> None
+      }
+      let model = Model(..model, dragged_piece: None, promotion_square:)
       #(model, effect.none())
     }
 
@@ -430,9 +461,5 @@ pub fn view(model: Model) {
         |> element.map(ComponentProducedMessage),
     ],
   )
-  |> component.game_layout(
-    model.dragged_piece,
-    model.promotion_square,
-    ComponentProducedMessage,
-  )
+  |> component.game_layout(model.dragged_piece, ComponentProducedMessage)
 }
