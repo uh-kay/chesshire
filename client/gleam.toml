@@ -15,7 +15,7 @@ plinth = ">= 0.10.2 and < 1.0.0"
 cheg = { path = "../cheg" }
 off_topic = ">= 1.0.0-rc3 and < 2.0.0"
 gleam_time = ">= 1.11.0 and < 2.0.0"
-lustre = ">= 5.7.1 and < 6.0.0"
+lustre = ">= 5.8.0 and < 6.0.0"
 
 [dev_dependencies]
 gleeunit = ">= 1.0.0 and < 2.0.0"
