@@ -192,6 +192,13 @@ pub fn move_to(move: Move) -> Int {
   move.move.to
 }
 
+pub fn is_promotion(move: Move) -> Bool {
+  case move.move {
+    move.Promotion(..) -> True
+    _ -> False
+  }
+}
+
 pub type Role {
   Host
   Guest

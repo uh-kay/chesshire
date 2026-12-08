@@ -183,11 +183,7 @@ pub fn board_view(model: Model) -> List(Element(Message)) {
       Ok(move) -> {
         let current_move = cheg.to_move(model.game)
         let is_promotion = case model.player_color {
-          Some(color) if color == current_move ->
-            case color {
-              shared.Black -> cheg.move_to(move) / 8 == 0
-              shared.White -> cheg.move_to(move) / 8 == 8
-            }
+          Some(color) if color == current_move -> cheg.is_promotion(move)
           _ -> False
         }
 
